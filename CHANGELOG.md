@@ -53,6 +53,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Infra
 
+- **GFQL test route switch** (#2990): `routes_off(["cypher-fast"])` in `graphistry/tests/compute/gfql/routes/switch.py` now also switches off the lazy seeded two-hop and converging routes, which the dispatcher imports at call time, for example `MATCH (a {id: 0})-[r {rel: 'F'}]->(b)-[q {rel: 'F'}]->(c) RETURN DISTINCT c.id AS i`. A new test checks that every `try_execute_*` route the dispatcher imports inside a function is on the list.
 - **GFQL check scripts on macOS** (#2851): `./bin/check-gfql.sh` without extra pytest arguments and `bin/test-routes-off.sh` no longer stop with `unbound variable` on bash 3.2, the version macOS ships.
 - Shared plans distinguish concurrent agent instances under the same account and track ownership across handoffs.
 - Workers can consult the full queue in the planner’s `plan.md` and continue authorized work across task boundaries.
