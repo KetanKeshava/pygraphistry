@@ -43,6 +43,16 @@ def _collect(plan: "pl.LazyFrame") -> "pl.DataFrame":
         return collect(plan, site=CpuCollectSite.DEFAULT, engine="streaming")
 
 
+def _returns_temporal_constructor_text(output_frame: "pl.DataFrame") -> bool:
+    """True when a returned string cell holds Cypher temporal-constructor text, which the general path
+    declines to hand out raw; only the returned rows are read."""
+    import polars as pl
+    from graphistry.compute.gfql.lazy.engine.polars.projection import _columns_have_temporal_constructor_text
+
+    strings = [name for name, dtype in output_frame.schema.items() if dtype == pl.String]
+    return bool(strings) and _columns_have_temporal_constructor_text(output_frame, strings)
+
+
 def _two_hop_edge_matches(
     raw_rows: ASTCall, where_expr: Optional[str], first_alias: str, second_alias: str,
 ) -> Optional[_TwoHopMatches]:
@@ -280,6 +290,8 @@ def execute_seeded_lazy_single_hop(
             alias = edge_aliases[prop]
         output_columns.append(pl.col(alias).alias(output))
     output_frame = combined.select(output_columns)
+    if _returns_temporal_constructor_text(output_frame):
+        return None
     _record_native_lazy_projection()
     return output_frame, empty_edges
 
@@ -418,7 +430,10 @@ def execute_seeded_lazy_two_hop(
     output_columns = []
     for output, _, prop in select_items:
         output_columns.append(pl.col(node if prop == node else prop).alias(output))
-    return target_nodes.select(output_columns), empty_edges
+    output_frame = target_nodes.select(output_columns)
+    if _returns_temporal_constructor_text(output_frame):
+        return None
+    return output_frame, empty_edges
 
 
 def try_execute_seeded_lazy_two_hop(
